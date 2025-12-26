@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="ja">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タイ語学習（子音 / 母音 切替）</title>
+
+<style>
+body { font-family: system-ui, sans-serif; background:#f6f7fb; margin:0; }
+header { background:#111827; color:#fff; padding:14px 16px; }
+main { max-width:900px; margin:auto; padding:16px; }
+.card { background:#fff; border-radius:14px; padding:16px; box-shadow:0 8px 20px rgba(0,0,0,.06); }
+
+.row { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+button { padding:10px 14px; border-radius:12px; border:0; cursor:pointer; }
+button.active { background:#111827; color:#fff; }
+
+.big { font-size:88px; text-align:center; margin:16px 0; }
+.illus { max-width:220px; display:block; margin:auto; border-radius:12px; }
+.muted { color:#6b7280; }
+
+.infoBox {
+  background:#f3f4f6;
+  border-radius:12px;
+  padding:12px;
+  min-width:220px;
+  font-size:14px;
+}
+.infoBox b { display:block; margin-bottom:8px; }
+
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(70px,1fr)); gap:8px; }
+.pill { display:inline-block; padding:4px 10px; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:12px; }
+
+/* ===== 手書き練習 ===== */
+.practiceWrap{
+  max-width:520px;
+  margin:14px auto 0;
+  text-align:left;
+}
+.practiceTitle{
+  font-size:14px;
+  color:#111827;
+  margin:10px 2px 6px;
+}
+.canvasBox{
+  border:1px solid #e5e7eb;
+  border-radius:12px;
+  overflow:hidden;
+  background:#fff;
+  box-shadow:0 6px 16px rgba(0,0,0,.06);
+}
+#writeCanvas{
+  width:100%;
+  height:280px;            /* 表示サイズ（JS側でDPI対応） */
+  display:block;
+  touch-action:none;       /* スクロール/ズームより描画を優先 */
+  background:#fff;
+}
+.practiceBtns{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  justify-content:center;
+  margin-top:10px;
+}
+.smallBtn{
+  padding:10px 12px;
+  border-radius:12px;
+  background:#e5e7eb;
+}
+.smallBtn.on{
+  background:#111827;
+  color:#fff;
+}
+
+/* ===== Android / スマホ最適化 ===== */
+@media (max-width: 768px) {
+  main { padding: 10px; }
+  .row { flex-direction: column; align-items: stretch; }
+  .big { font-size: clamp(56px, 30vw, 96px); margin: 12px 0; }
+  .illus { max-width: 70vw; }
+  button {
+    font-size: 16px;
+    padding: 14px 16px;
+    min-height: 48px;
+    touch-action: manipulation;
+  }
+  .infoBox { width: 100%; margin-top: 12px; font-size: 15px; }
+  header { text-align: center; }
+  header b { font-size: 18px; }
+  header span { font-size: 12px; }
+  #writeCanvas{ height: 320px; } /* スマホは少し広め */
+}
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#111827">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+</head>
+
+<body>
+<header>
+  <b>タイ語学習</b><br>
+  <span style="font-size:12px;color:#cbd5e1">
+    子音（発音あり） / 母音（発音あり）
+  </span>
+</header>
+<div id="updateBar" style="display:none; position:sticky; top:0; z-index:9999; background:#111827; color:#fff; padding:10px 12px; text-align:center;">
+  更新があります。
+  <button id="btnUpdateNow" style="margin-left:10px; padding:8px 10px; border-radius:10px; border:0; cursor:pointer;">
+    反映する
+  </button>
+</div>
+
+
+<main>
+<div class="card">
+
+<!-- ===== モード切替 ===== -->
+<div class="row" style="justify-content:center;">
+  <button id="btnCon" class="active">子音</button>
+  <button id="btnVow">母音</button>
+  <button id="btnTest">テスト</button>
+</div>
+
+
+<!-- ===== 子音モード ===== -->
+<div id="consonantArea">
+  <div class="row">
+
+    <!-- 左：表示 -->
+    <div style="flex:1; text-align:center;">
+      <div class="big" id="cChar">ก</div>
+      <img id="cImg" class="illus">
+
+      <div class="row" style="justify-content:center;">
+        <button id="cSpeak">🔊 発音</button>
+        <button id="cNext">次へ</button>
+      </div>
+
+      <!-- ローマ字表記（最下段） -->
+      <p class="muted" id="cInfo"></p>
+
+      <!-- ===== 手書き練習（判定なし） ===== -->
+      <div class="practiceWrap">
+        <div class="practiceTitle">✍ 手書き練習（判定なし）</div>
+        <div class="canvasBox">
+          <canvas id="writeCanvas"></canvas>
+        </div>
+
+        <div class="practiceBtns">
+          <button class="smallBtn" id="btnClear">消す</button>
+          <button class="smallBtn on" id="btnGuide">お手本：ON</button>
+          <button class="smallBtn" id="btnThin">線：細</button>
+          <button class="smallBtn on" id="btnThick">線：太</button>
+        </div>
+
+        <div class="muted" style="font-size:12px; text-align:center; margin-top:8px;">
+          指（またはマウス）で自由に書けます。「次へ」でお手本も切り替わります。
+        </div>
+      </div>
+    </div>
+
+    <!-- 右：情報 -->
+    <div class="infoBox">
+      <b>子音情報</b>
+      <div id="cNumber"></div>
+      <div id="cClass"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== 母音モード ===== -->
+<div id="vowelArea" style="display:none;">
+  <div class="row">
+    <div style="flex:1; text-align:center;">
+      <div class="big" id="vChar">อะ</div>
+
+      <div class="row" style="justify-content:center;">
+        <button id="vSpeak">🔊 発音</button>
+      </div>
+
+      <p class="muted" id="vInfo"></p>
+
+      <div class="row" style="justify-content:center; margin-top:10px;">
+        <span class="pill" id="vTypePill">短母音</span>
+      </div>
+
+      <div class="grid" id="vowelBtns" style="margin-top:12px;"></div>
+    </div>
+
+    <div class="infoBox">
+      <b>母音情報</b>
+      <div id="vName"></div>
+      <div id="vJP"></div>
+      <div class="muted" style="margin-top:8px; font-size:12px;">
+        ※ Ling の母音例（อะ/อา/เอะ/เอ…）に合わせています。
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ===== テストモード ===== -->
+<div id="testArea" style="display:none;">
+  <div class="row">
+    <div style="flex:1; text-align:center;">
+      <div class="muted" style="margin-top:4px;">問題：</div>
+
+<div class="row" style="justify-content:center; margin:6px 0;">
+  <button id="btnTestCon" class="active">子音テスト</button>
+  <button id="btnTestVow">母音テスト</button>
+</div>
+
+<div class="muted" id="qHint" style="margin-top:2px;"></div>
+
+
+      <div style="font-size:22px; font-weight:700; margin:6px 0;" id="qRoman"></div>
+<div class="row" style="justify-content:center; margin-bottom:6px;">
+  <button id="qSpeak">🔊 発音</button>
+</div>
+
+      <img id="qImg" class="illus">
+
+      <div class="grid" id="qChoices" style="margin-top:12px;"></div>
+
+      <div id="qResult" class="muted" style="margin-top:10px; font-size:16px;"></div>
+
+      <div class="row" style="justify-content:center; margin-top:10px;">
+        <button id="qNext">次の問題</button>
+      </div>
+    </div>
+
+    <div class="infoBox">
+      <b>テスト</b>
+      <div id="qScore"></div>
+      <div class="muted" style="margin-top:8px; font-size:12px;">
+        ※ 判定は「内部ID一致」で行います。
+      </div>
+    </div>
+  </div>
+</div>
+
+
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ================= 共通：音声設定（2段） ================= */
+const RATE1 = 0.72, RATE2 = 0.62, PAUSE = 300;
+
+function getThaiVoice(){
+  const vs = speechSynthesis.getVoices();
+  return vs.find(v => (v.lang || "").toLowerCase().startsWith("th")) || null;
+}
+
+function speak2Stage(text){
+  const v = getThaiVoice();
+  if(!v){
+    alert("タイ語音声（th-TH）が見つかりません。Windows/Androidの音声設定を確認してください。");
+    return;
+  }
+  speechSynthesis.cancel();
+  setTimeout(() => {
+    const u1 = new SpeechSynthesisUtterance(text);
+    u1.lang="th-TH"; u1.voice=v; u1.rate=RATE1;
+
+    const u2 = new SpeechSynthesisUtterance(text);
+    u2.lang="th-TH"; u2.voice=v; u2.rate=RATE2;
+
+    speechSynthesis.speak(u1);
+    u1.onend = () => setTimeout(() => speechSynthesis.speak(u2), PAUSE);
+  }, 80);
+}
+
+/* ================= モード切替 ================= */
+$("btnCon").onclick = () => switchMode("con");
+$("btnVow").onclick = () => switchMode("vow");
+$("btnTest").onclick = () => switchMode("test");
+
+function switchMode(mode){
+  speechSynthesis.cancel();
+
+  const isCon  = mode === "con";
+  const isVow  = mode === "vow";
+  const isTest = mode === "test";
+
+  $("btnCon").classList.toggle("active", isCon);
+  $("btnVow").classList.toggle("active", isVow);
+  $("btnTest").classList.toggle("active", isTest);
+
+  $("consonantArea").style.display = isCon ? "" : "none";
+  $("vowelArea").style.display     = isVow ? "" : "none";
+  $("testArea").style.display      = isTest ? "" : "none";
+
+  if (isTest) startNewQuestion();
+}
+
+
+/* ================= 子音データ（正式44・ローマ字付き） ================= */
+const CONSONANTS = [
+  {no:1,  c:"ก", w:"ไก่", roman:"kɔɔ kai", cls:"中子音", img:"images/ko_kai_chicken.png"},
+  {no:2,  c:"ข", w:"ไข่", roman:"khɔ̌ɔ khai", cls:"高子音", img:"images/kho_khai_egg.png"},
+  {no:3,  c:"ฃ", w:"ขวด", roman:"khɔ̌ɔ khuat", cls:"高子音", img:"images/kho_khuat_bottle.png"},
+  {no:4,  c:"ค", w:"ควาย", roman:"khɔɔ khwai", cls:"低子音", img:"images/kho_khwai_buffalo.png"},
+  {no:5,  c:"ฅ", w:"คน", roman:"khɔɔ khon", cls:"低子音", img:"images/kho_khon_person.png"},
+  {no:6,  c:"ฆ", w:"ระฆัง", roman:"khɔɔ rakhang", cls:"低子音", img:"images/kho_rakhang_bell.png"},
+  {no:7,  c:"ง", w:"งู", roman:"ngɔɔ ngu", cls:"低子音", img:"images/ngo_ngu_snake.png"},
+
+  {no:8,  c:"จ", w:"จาน", roman:"jɔɔ jan", cls:"中子音", img:"images/jo_jan_plate.png"},
+  {no:9,  c:"ฉ", w:"ฉิ่ง", roman:"chɔ̌ɔ ching", cls:"高子音", img:"images/cho_ching_cymbals.png"},
+  {no:10, c:"ช", w:"ช้าง", roman:"chɔɔ chang", cls:"低子音", img:"images/cho_chang_elephant.png"},
+  {no:11, c:"ซ", w:"โซ่", roman:"sɔɔ so", cls:"低子音", img:"images/so_so_chain.png"},
+  {no:12, c:"ฌ", w:"เฌอ", roman:"chɔɔ choe", cls:"低子音", img:"images/cho_choe_tree.png"},
+  {no:13, c:"ญ", w:"หญิง", roman:"yɔɔ ying", cls:"低子音", img:"images/yo_ying_woman.png"},
+
+  {no:14, c:"ฎ", w:"ชฎา", roman:"dɔɔ chadaa", cls:"中子音", img:"images/do_chada_crown.png"},
+  {no:15, c:"ฏ", w:"ปฏัก", roman:"tɔɔ patak", cls:"中子音", img:"images/to_patak_spear.png"},
+  {no:16, c:"ฐ", w:"ฐาน", roman:"thɔ̌ɔ than", cls:"高子音", img:"images/tho_than_pedestal.png"},
+  {no:17, c:"ฑ", w:"มณโฑ", roman:"thɔɔ montho", cls:"低子音", img:"images/tho_montho_princess.png"},
+  {no:18, c:"ฒ", w:"ผู้เฒ่า", roman:"thɔɔ phuthao", cls:"低子音", img:"images/tho_phuthao_oldman.png"},
+  {no:19, c:"ณ", w:"เณร", roman:"nɔɔ nen", cls:"低子音", img:"images/no_nen_monk.png"},
+
+  {no:20, c:"ด", w:"เด็ก", roman:"dɔɔ dek", cls:"中子音", img:"images/do_dek_child.png"},
+  {no:21, c:"ต", w:"เต่า", roman:"tɔɔ tao", cls:"中子音", img:"images/to_tao_turtle.png"},
+  {no:22, c:"ถ", w:"ถุง", roman:"thɔ̌ɔ thung", cls:"高子音", img:"images/tho_thung_bag.png"},
+  {no:23, c:"ท", w:"ทหาร", roman:"thɔɔ thahan", cls:"低子音", img:"images/tho_thahan_soldier.png"},
+  {no:24, c:"ธ", w:"ธง", roman:"thɔɔ thong", cls:"低子音", img:"images/tho_thong_flag.png"},
+  {no:25, c:"น", w:"หนู", roman:"nɔɔ nu", cls:"低子音", img:"images/no_nu_mouse.png"},
+
+  {no:26, c:"บ", w:"ใบไม้", roman:"bɔɔ baimai", cls:"中子音", img:"images/bo_baimai_leaf.png"},
+  {no:27, c:"ป", w:"ปลา", roman:"pɔɔ pla", cls:"中子音", img:"images/po_pla_fish.png"},
+  {no:28, c:"ผ", w:"ผึ้ง", roman:"phɔ̌ɔ phueng", cls:"高子音", img:"images/pho_phueng_bee.png"},
+  {no:29, c:"ฝ", w:"ฝา", roman:"fɔ̌ɔ faa", cls:"高子音", img:"images/fo_faa_lid.png"},
+  {no:30, c:"พ", w:"พาน", roman:"phɔɔ phan", cls:"低子音", img:"images/pho_phan_tray.png"},
+  {no:31, c:"ฟ", w:"ฟัน", roman:"fɔɔ fan", cls:"低子音", img:"images/fo_fan_tooth.png"},
+  {no:32, c:"ภ", w:"สำเภา", roman:"phɔɔ samphao", cls:"低子音", img:"images/pho_samphao_ship.png"},
+
+  {no:33, c:"ม", w:"ม้า", roman:"mɔɔ ma", cls:"低子音", img:"images/mo_ma_horse.png"},
+  {no:34, c:"ย", w:"ยักษ์", roman:"yɔɔ yak", cls:"低子音", img:"images/yo_yak_giant.png"},
+  {no:35, c:"ร", w:"เรือ", roman:"rɔɔ ruea", cls:"低子音", img:"images/ro_ruea_boat.png"},
+  {no:36, c:"ล", w:"ลิง", roman:"lɔɔ ling", cls:"低子音", img:"images/lo_ling_monkey.png"},
+  {no:37, c:"ว", w:"แหวน", roman:"wɔɔ waen", cls:"低子音", img:"images/wo_waen_ring.png"},
+
+  {no:38, c:"ศ", w:"ศาลา", roman:"sɔ̌ɔ sala", cls:"高子音", img:"images/so_sala_pavilion.png"},
+  {no:39, c:"ษ", w:"ฤๅษี", roman:"sɔ̌ɔ ruesi", cls:"高子音", img:"images/so_ruesi_hermit.png"},
+  {no:40, c:"ส", w:"เสือ", roman:"sɔ̌ɔ suea", cls:"高子音", img:"images/so_suea_tiger.png"},
+  {no:41, c:"ห", w:"หีบ", roman:"hɔ̌ɔ hip", cls:"高子音", img:"images/ho_hip_box.png"},
+  {no:42, c:"ฬ", w:"จุฬา", roman:"lɔɔ chula", cls:"低子音", img:"images/lo_chula_kite.png"},
+  {no:43, c:"อ", w:"อ่าง", roman:"ɔɔ aang", cls:"中子音", img:"images/o_ang_bowl.png"},
+  {no:44, c:"ฮ", w:"นกฮูก", roman:"hɔɔ nokhuk", cls:"低子音", img:"images/ho_nokhuk_owl.png"}
+];
+
+let cIdx = 0;
+
+function showConsonant(){
+  const x = CONSONANTS[cIdx];
+  $("cChar").innerText = x.c;
+  $("cImg").src = x.img;
+  $("cInfo").innerText = x.roman;
+  $("cNumber").innerText = `子音番号：${x.no}`;
+  $("cClass").innerText  = `種類：${x.cls}`;
+
+  // ★ 手書きお手本をこの子音に更新
+  setGuideChar(x.c);
+}
+
+$("cSpeak").onclick = () => {
+  const x = CONSONANTS[cIdx];
+  speak2Stage(`${x.c} ${x.w}`);
+};
+
+$("cNext").onclick = () => {
+  speechSynthesis.cancel(); // ★「次」で即時停止
+  cIdx = (cIdx + 1) % CONSONANTS.length;
+  showConsonant();
+};
+
+/* ================= 母音データ（短/長：Ling型） ================= */
+const VOWELS = [
+  {type:"短母音", jp:"ア",  thai:"อะ",  name:"sara a",  roman:"a"},
+  {type:"短母音", jp:"イ",  thai:"อิ",  name:"sara i",  roman:"i"},
+  {type:"短母音", jp:"ウ（ue）", thai:"อึ", name:"sara ue", roman:"ue"},
+  {type:"短母音", jp:"ウ",  thai:"อุ",  name:"sara u",  roman:"u"},
+  {type:"短母音", jp:"エ",  thai:"เอะ", name:"sara e",  roman:"e"},
+  {type:"短母音", jp:"エ（ae）", thai:"แอะ", name:"sara ae", roman:"ae"},
+  {type:"短母音", jp:"オ",  thai:"โอะ", name:"sara o",  roman:"o"},
+  {type:"短母音", jp:"オ（aw）", thai:"เอาะ", name:"sara o", roman:"o"},
+
+  {type:"長母音", jp:"アー", thai:"อา",  name:"sara a",  roman:"aa"},
+  {type:"長母音", jp:"イー", thai:"อี",  name:"sara i",  roman:"ii"},
+  {type:"長母音", jp:"ウー（ue）", thai:"อือ", name:"sara ue", roman:"uee"},
+  {type:"長母音", jp:"ウー", thai:"อู",  name:"sara u",  roman:"uu"},
+  {type:"長母音", jp:"エー", thai:"เอ",  name:"sara e",  roman:"ee"},
+  {type:"長母音", jp:"エー（ae）", thai:"แอ", name:"sara ae", roman:"aee"},
+  {type:"長母音", jp:"オー", thai:"โอ",  name:"sara o",  roman:"oo"},
+  {type:"長母音", jp:"オー（ɔ）", thai:"ออ", name:"sara o",  roman:"ɔɔ"}
+];
+
+let vIdx = 0;
+
+function showVowel(){
+  const x = VOWELS[vIdx];
+  $("vChar").innerText = x.thai;
+  $("vInfo").innerText = `${x.name} / ${x.roman}`;
+  $("vTypePill").innerText = x.type;
+  $("vName").innerText = `母音名：${x.name}`;
+  $("vJP").innerText   = `目安：${x.jp}`;
+}
+
+$("vSpeak").onclick = () => {
+  const x = VOWELS[vIdx];
+  speak2Stage(x.thai);
+};
+
+function pickVowel(i){
+  speechSynthesis.cancel();
+  vIdx = i;
+  showVowel();
+}
+
+$("vowelBtns").innerHTML = VOWELS.map((x,i)=>
+  `<button onclick="pickVowel(${i})">${x.thai}</button>`
+).join("");
+
+/* ================= 手書き（判定なし） ================= */
+const canvas = $("writeCanvas");
+const ctx = canvas.getContext("2d");
+
+let isDrawing = false;
+let lastX = 0, lastY = 0;
+let showGuide = true;
+let lineWidth = 12;
+
+function resizeCanvas(){
+  // CSS表示サイズを取得 → 実ピクセルへ（高DPI対応）
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width  = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // 以降はCSSピクセル基準で描ける
+
+  redrawGuideAndStrokes(true);
+}
+
+// 手書き線をクリア（ガイドは残す/消す切替）
+function clearCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  drawGuide(); // ガイド再描画
+}
+
+function drawGuide(){
+  const rect = canvas.getBoundingClientRect();
+  if(!showGuide) return;
+
+  // ガイドは薄いグレーで中央に大きく
+  ctx.save();
+  ctx.globalAlpha = 0.12;
+  ctx.fillStyle = "#111827";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // 画面サイズに合わせて文字サイズを調整
+  const size = Math.min(rect.width, rect.height) * 0.72;
+  ctx.font = `700 ${size}px system-ui, sans-serif`;
+  ctx.fillText(currentGuideChar, rect.width/2, rect.height/2 + size*0.06);
+  ctx.restore();
+}
+
+// 「ガイド＋手書き」を崩さないため、簡易的に「ガイドだけ描き直す」方式にします。
+// ※判定なしなので、ストロークの保存までは不要（軽くて安定）。
+// ただしガイドON/OFF切替時は一度全部消して描き直す。
+function redrawGuideAndStrokes(clearAll){
+  const rect = canvas.getBoundingClientRect();
+  if(clearAll){
+    ctx.clearRect(0, 0, rect.width, rect.height);
+  }
+  drawGuide();
+}
+
+function getPos(evt){
+  const rect = canvas.getBoundingClientRect();
+  const e = evt.touches ? evt.touches[0] : evt;
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+function startDraw(evt){
+  evt.preventDefault();
+  isDrawing = true;
+  const p = getPos(evt);
+  lastX = p.x; lastY = p.y;
+}
+
+function moveDraw(evt){
+  if(!isDrawing) return;
+  evt.preventDefault();
+  const p = getPos(evt);
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = lineWidth;
+
+  ctx.beginPath();
+  ctx.moveTo(lastX, lastY);
+  ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  ctx.restore();
+
+  lastX = p.x; lastY = p.y;
+}
+
+function endDraw(evt){
+  if(!isDrawing) return;
+  evt.preventDefault();
+  isDrawing = false;
+}
+
+canvas.addEventListener("mousedown", startDraw);
+canvas.addEventListener("mousemove", moveDraw);
+window.addEventListener("mouseup", endDraw);
+
+canvas.addEventListener("touchstart", startDraw, {passive:false});
+canvas.addEventListener("touchmove", moveDraw, {passive:false});
+canvas.addEventListener("touchend", endDraw, {passive:false});
+canvas.addEventListener("touchcancel", endDraw, {passive:false});
+
+$("btnClear").onclick = () => clearCanvas();
+
+$("btnGuide").onclick = () => {
+  showGuide = !showGuide;
+  $("btnGuide").classList.toggle("on", showGuide);
+  $("btnGuide").innerText = `お手本：${showGuide ? "ON" : "OFF"}`;
+  redrawGuideAndStrokes(true); // ガイドON/OFFは一旦描画面を整理
+};
+
+$("btnThin").onclick = () => {
+  lineWidth = 6;
+  $("btnThin").classList.add("on");
+  $("btnThick").classList.remove("on");
+};
+$("btnThick").onclick = () => {
+  lineWidth = 12;
+  $("btnThick").classList.add("on");
+  $("btnThin").classList.remove("on");
+};
+
+let currentGuideChar = "ก";
+function setGuideChar(ch){
+  currentGuideChar = ch;
+  // 子音変更時は「前の落書きは残す」派もいますが、まずは分かりやすく自動クリアにします。
+  // もし「次へでも残したい」なら、ここを clearCanvas() ではなく redrawGuideAndStrokes(true) に変えるだけです。
+  clearCanvas();
+}
+
+// 画面回転やリサイズに追従
+window.addEventListener("resize", () => {
+  // モバイル回転時などにサイズが変わるため
+  resizeCanvas();
+});
+
+/* ================= init ================= */
+showConsonant();
+showVowel();
+
+// CanvasはDOM描画後にサイズ確定させるのが安定
+setTimeout(() => {
+  resizeCanvas();
+  setGuideChar(CONSONANTS[cIdx].c);
+}, 0);
+
+
+  // --- 既存のJSが上にある前提 ---
+
+
+// --- PWA: Service Worker 登録 & 更新通知（手動反映固定）---
+(() => {
+  if (!("serviceWorker" in navigator)) return;
+
+  const bar = document.getElementById("updateBar");
+  const btn = document.getElementById("btnUpdateNow");
+
+  const showUpdate = () => {
+    if (!bar) return;
+    bar.style.display = "";
+    // 誤タップ防止で少し目立たせるならここで文言変更なども可
+  };
+
+  const hideUpdate = () => {
+    if (!bar) return;
+    bar.style.display = "none";
+  };
+
+  window.addEventListener("load", async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("./sw.js");
+
+      // すでに待機中のSWがいるなら表示
+      if (reg.waiting) showUpdate();
+
+      // 新しいSW検知 → インストール完了で表示
+      reg.addEventListener("updatefound", () => {
+        const sw = reg.installing;
+        if (!sw) return;
+        sw.addEventListener("statechange", () => {
+          if (sw.state === "installed" && navigator.serviceWorker.controller) {
+            showUpdate();
+          }
+        });
+      });
+
+      // ボタンを押したときだけ更新適用
+      btn?.addEventListener("click", async () => {
+        btn.disabled = true;
+        btn.textContent = "更新中…";
+
+        const r = await navigator.serviceWorker.getRegistration();
+        if (r?.waiting) {
+          r.waiting.postMessage("SKIP_WAITING");
+        } else {
+          // まれに waiting がいない場合はページ再読み込み
+          location.reload();
+        }
+      });
+
+      // controllerchange は「ボタンを押した後」にだけ起きる想定
+      // 自動で起きても良いように、ここで初めてリロードする
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        refreshing = true;
+        hideUpdate();
+        location.reload();
+      });
+
+    } catch (e) {
+      console.log("SW register failed (ok):", e?.message || e);
+    }
+  });
+})();
+
+  // ===== テスト（子音4択） =====
+let currentTestSpeakText = "";
+
+  let testKind = "con"; // "con" or "vow"
+  let scoreOK = 0;
+  let scoreNG = 0;
+  let currentAnswerId = null;
+
+  function idFromImgPath(p){
+    return (p || "").split("/").pop().replace(".png", "");
+  }
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+    return a;
+  }
+
+  function pickN(array, n, excludeIds = new Set()){
+    const pool = array.filter(x => !excludeIds.has(idFromImgPath(x.img)));
+    return shuffle(pool).slice(0, n);
+  }
+
+  function renderScore(){
+    $("qScore").innerText = `正解：${scoreOK} / 不正解：${scoreNG}`;
+  }
+
+ function startNewQuestion(){
+  if (testKind === "vow") startNewVowelQuestion();
+  else startNewConsonantQuestion();
+}
+function startNewConsonantQuestion(){
+  const ans = CONSONANTS[Math.floor(Math.random()*CONSONANTS.length)];
+  const ansId = idFromImgPath(ans.img);
+  currentAnswerId = ansId;
+
+  const exclude = new Set([ansId]);
+  const wrongs = pickN(CONSONANTS, 3, exclude);
+  const choices = shuffle([ans, ...wrongs]);
+
+  $("qRoman").innerText = ans.roman;
+  $("qHint").innerText = "画像とローマ字から子音を選ぶ";
+currentTestSpeakText = `${ans.c} ${ans.w}`;
+
+  $("qImg").style.display = "";
+  $("qImg").src = ans.img;
+  $("qResult").innerText = "";
+  renderScore();
+  $("qNext").disabled = true;
+
+  $("qChoices").innerHTML = choices.map(x => {
+    const id = idFromImgPath(x.img);
+    return `<button data-id="${id}" style="font-size:28px; font-weight:700;">${x.c}</button>`;
+  }).join("");
+
+  [...$("qChoices").querySelectorAll("button")].forEach(btn => {
+    btn.addEventListener("click", () => {
+      const selectedId = btn.getAttribute("data-id");
+      const ok = (selectedId === currentAnswerId);
+
+      if(ok){
+        scoreOK++;
+        $("qResult").innerText = "✅ 正解！";
+      }else{
+        scoreNG++;
+        const correct = CONSONANTS.find(x => idFromImgPath(x.img) === currentAnswerId);
+        $("qResult").innerText = `❌ 不正解… 正解：${correct?.c ?? ""}`;
+      }
+      renderScore();
+      [...$("qChoices").querySelectorAll("button")].forEach(b => b.disabled = true);
+      $("qNext").disabled = false;
+    });
+  });
+}
+function startNewVowelQuestion(){
+  // 正解は「thai」をIDにする（romanは重複があるため）
+  const ans = VOWELS[Math.floor(Math.random()*VOWELS.length)];
+  currentAnswerId = ans.thai;
+
+  // 間違い3つ（thaiが重複しない前提）
+  const pool = VOWELS.filter(v => v.thai !== ans.thai);
+  const wrongs = shuffle(pool).slice(0, 3);
+  const choices = shuffle([ans, ...wrongs]);
+
+  // 問題文：roman（＋短母音/長母音を添えるとミスが減る）
+  $("qRoman").innerText = ans.roman;
+  $("qHint").innerText = `${ans.type}（ローマ字）から母音を選ぶ`; // typeは短母音/長母音
+currentTestSpeakText = ans.thai;
+
+  $("qImg").style.display = "none"; // 母音は画像なし
+
+  $("qResult").innerText = "";
+  renderScore();
+  $("qNext").disabled = true;
+
+  $("qChoices").innerHTML = choices.map(x => {
+    // 判定IDは thai
+    return `<button data-id="${x.thai}" style="font-size:28px; font-weight:700;">${x.thai}</button>`;
+  }).join("");
+
+  [...$("qChoices").querySelectorAll("button")].forEach(btn => {
+    btn.addEventListener("click", () => {
+      const selectedId = btn.getAttribute("data-id");
+      const ok = (selectedId === currentAnswerId);
+
+      if(ok){
+        scoreOK++;
+        $("qResult").innerText = "✅ 正解！";
+      }else{
+        scoreNG++;
+        $("qResult").innerText = `❌ 不正解… 正解：${currentAnswerId}`;
+      }
+      renderScore();
+      [...$("qChoices").querySelectorAll("button")].forEach(b => b.disabled = true);
+      $("qNext").disabled = false;
+    });
+  });
+}
+
+
+  $("qNext").onclick = () => startNewQuestion();
+$("qSpeak").onclick = () => {
+  if (!currentTestSpeakText) return;
+  speak2Stage(currentTestSpeakText);
+};
+$("btnTestCon").onclick = () => {
+  testKind = "con";
+  $("btnTestCon").classList.add("active");
+  $("btnTestVow").classList.remove("active");
+  startNewQuestion();
+};
+
+$("btnTestVow").onclick = () => {
+  testKind = "vow";
+  $("btnTestVow").classList.add("active");
+  $("btnTestCon").classList.remove("active");
+  startNewQuestion();
+};
+
+
+
+
+</script>
+</body>
+</html>
